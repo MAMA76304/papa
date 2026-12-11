@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Чухан AI — Настоящий Нейро-Художник</title>
+  <style>
+    :root {
+      --bg-color: #0b0f19;
+      --panel-bg: rgba(22, 28, 45, 0.95);
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --accent: #8b5cf6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh; font-family: 'Segoe UI', system-ui, sans-serif;
+      color: var(--text-main); display: flex; align-items: center; justify-content: center;
+      padding: 15px; background-color: var(--bg-color); overflow-x: hidden;
+    }
+    .ambient-bg {
+      position: fixed; inset: 0; z-index: -1;
+      background: radial-gradient(circle at 50% 50%, #17153b 0%, #090d16 100%);
+    }
+    .grid-overlay {
+      position: absolute; inset: 0;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 20%, transparent 100%);
+    }
+    .hero-card {
+      max-width: 650px; width: 100%; background: rgba(255,255,255,0.95);
+      border-radius: 32px; padding: 40px; text-align: center;
+      box-shadow: 0 40px 80px -20px rgba(0,0,0,0.6);
+    }
+    .logo-box {
+      width: 80px; height: 80px; margin: 0 auto 20px; display: flex;
+      align-items: center; justify-content: center; font-size: 42px; font-weight: 900;
+      color: #fff; background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+      border-radius: 24px; box-shadow: 0 15px 30px -5px rgba(139,92,246,0.6);
+    }
+    h1 {
+      font-size: 3rem; font-weight: 900; margin-bottom: 15px;
+      background: linear-gradient(135deg, #be185d 0%, #6d28d9 50%, #0369a1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { font-size: 1.1rem; color: #334155; margin-bottom: 30px; }
+    .cta-btn {
+      width: 100%; padding: 18px 32px; font-size: 1.2rem; font-weight: 800; color: #fff;
+      background: linear-gradient(135deg, #f43f5e 0%, #8b5cf6 50%, #06b6d4 100%);
+      border: none; border-radius: 20px; cursor: pointer; margin-bottom: 30px;
+    }
+
+    .editor-studio {
+      display: none; flex-direction: column; gap: 16px;
+      background: var(--panel-bg); padding: 20px; border-radius: 24px;
+      width: 100%; max-width: 1350px;
+    }
+    .studio-top {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; border-bottom: 1px solid var(--panel-border);
+    }
+    .studio-btn {
+      padding: 8px 14px; font-size: 13px; font-weight: 600; color: #fff;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--panel-border);
+      border-radius: 10px; cursor: pointer;
+    }
+    .studio-btn.primary { background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%); border: none; }
+    
+    .studio-workspace { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+    .side-panel {
+      display: flex; flex-direction: column; gap: 12px;
+      background: rgba(0,0,0,0.3); padding: 16px; border-radius: 16px;
+      border: 1px solid var(--panel-border); width: 220px;
+    }
+    .panel-title { font-size: 12px; text-transform: uppercase; color: var(--text-muted); font-weight: 800; }
+
+    .ai-panel { display: flex; flex-direction: column; height: 450px; }
+    .ai-chat-area {
+      flex-grow: 1; background: rgba(0,0,0,0.4); border-radius: 12px; padding: 12px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;
+    }
+    .msg { padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; max-width: 90%; word-wrap: break-word; }
+    .msg.ai { background: rgba(139,92,246,0.2); align-self: flex-start; }
+    .msg.user { background: rgba(255,255,255,0.1); align-self: flex-end; }
+    
+    .ai-input-group { display: flex; gap: 8px; flex-direction: column; }
+    .ai-input {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--panel-border);
+      background: rgba(255,255,255,0.05); color: #fff; outline: none; font-size: 13px; resize: none;
+    }
+
+    .palette-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .swatch { width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+    .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+
+    .tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tool-btn {
+      display: flex; align-items: center; justify-content: center; padding: 8px 4px;
+      border-radius: 8px; cursor: pointer; background: rgba(255,255,255,0.05);
+      border: 1px solid var(--panel-border); color: var(--text-muted); font-size: 11px; font-weight: 700;
+    }
+    .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .canvas-container {
+      background: #0f172a; border-radius: 12px; padding: 8px;
+      cursor: crosshair; user-select: none; overflow: auto;
+    }
+    .canvas-grid {
+      display: grid; grid-template-columns: repeat(48, 12px); grid-template-rows: repeat(24, 12px);
+      gap: 1px; background-color: #1e293b;
+    }
+    .pixel { width: 12px; height: 12px; background-color: rgb(30, 41, 59); pointer-events: none; }
+  </style>
+</head>
+<body>
+
+  <div class="ambient-bg"><div class="grid-overlay"></div></div>
+
+  <div class="hero-card" id="home-screen">
+    <div class="logo-box">Ч</div>
+    <h1>Чухан AI</h1>
+    <p class="subtitle">Настоящая нейросеть. Попроси нарисовать что угодно: <b>дракона, машину, замок, киберпанк-город</b>.</p>
+    <button class="cta-btn" id="open-editor-btn">🚀 Запустить Нейро-Студию</button>
+  </div>
+
+  <div class="editor-studio" id="editor-studio">
+    <div class="studio-top">
+      <div class="panel-title" style="font-size:14px; color:#fff;">🎨 Нейро-Студия (48×24)</div>
+      <div style="display:flex; gap:8px;">
+        <button class="studio-btn" id="back-btn">← Назад</button>
+        <button class="studio-btn" id="undo-btn">↩️ Отмена</button>
+        <button class="studio-btn" id="clear-btn">🗑️ Очистить</button>
+        <button class="studio-btn primary" id="save-btn">💾 PNG</button>
+      </div>
+    </div>
+
+    <div class="studio-workspace">
+      <div class="side-panel">
+        <div class="panel-title">Инструменты</div>
+        <div class="tools-grid">
+          <div class="tool-btn active" data-tool="brush">Кисть</div>
+          <div class="tool-btn" data-tool="eraser">Ластик</div>
+          <div class="tool-btn" data-tool="fill">Заливка</div>
+          <div class="tool-btn" data-tool="picker">Пипетка</div>
+        </div>
+        <div class="panel-title" style="margin-top:8px;">Палитра</div>
+        <div class="palette-grid" id="palette">
+          <div class="swatch active" data-color="rgb(255, 102, 46)" style="background: rgb(255, 102, 46)"></div>
+          <div class="swatch" data-color="rgb(255, 51, 102)" style="background: rgb(255, 51, 102)"></div>
+          <div class="swatch" data-color="rgb(230, 25, 75)" style="background: rgb(230, 25, 75)"></div>
+          <div class="swatch" data-color="rgb(139, 92, 246)" style="background: rgb(139, 92, 246)"></div>
+          <div class="swatch" data-color="rgb(83, 15, 255)" style="background: rgb(83, 15, 255)"></div>
+          <div class="swatch" data-color="rgb(6, 182, 212)" style="background: rgb(6, 182, 212)"></div>
+          <div class="swatch" data-color="rgb(26, 218, 84)" style="background: rgb(26, 218, 84)"></div>
+          <div class="swatch" data-color="rgb(255, 236, 26)" style="background: rgb(255, 236, 26)"></div>
+          <div class="swatch" data-color="rgb(255, 255, 255)" style="background: rgb(255, 255, 255)"></div>
+        </div>
+      </div>
+
+      <div class="canvas-container" id="canvas-container">
+        <div class="canvas-grid" id="canvas-grid"></div>
+      </div>
+
+      <div class="side-panel" style="width: 300px;">
+        <div class="panel-title">🤖 ИИ-Художник (Нейросеть)</div>
+        <div class="ai-panel">
+          <div class="ai-chat-area" id="ai-chat">
+            <div class="msg ai">Привет! Я использую настоящую нейросеть. Попроси меня нарисовать <b>что угодно</b> (например: "дракон", "робот", "закат").</div>
+          </div>
+          <div class="ai-input-group">
+            <textarea class="ai-input" id="ai-input" placeholder="Что нарисовать?" rows="2"></textarea>
+            <button class="studio-btn primary" id="ai-send-btn" style="padding:12px;">Нарисовать</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLS = 48, ROWS = 24, TOTAL = COLS * ROWS;
+    const BG_COLOR = "rgb(30, 41, 59)";
+    let CURRENT_COLOR = "rgb(255, 102, 46)";
+    let CURRENT_TOOL = "brush";
+    let isDrawing = false, lastX = -1, lastY = -1;
+    let history = [], historyIndex = -1;
+    let gridState = new Array(TOTAL).fill(BG_COLOR);
+
+    const homeScreen = document.getElementById("home-screen");
+    const editorStudio = document.getElementById("editor-studio");
+    const canvasGrid = document.getElementById("canvas-grid");
+    const canvasContainer = document.getElementById("canvas-container");
+    const pixels = [];
+
+    for (let i = 0; i < TOTAL; i++) {
+      const px = document.createElement("div"); px.className = "pixel";
+      canvasGrid.appendChild(px); pixels.push(px);
+    }
+
+    function render() {
+      for (let i = 0; i < TOTAL; i++) pixels[i].style.backgroundColor = gridState[i];
+    }
+
+    function saveHistory() {
+      if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
+      history.push([...gridState]); historyIndex++;
+      if (history.length > 30) { history.shift(); historyIndex--; }
+    }
+    function initHistory() { history = []; historyIndex = -1; saveHistory(); render(); }
+
+    document.getElementById("undo-btn").onclick = () => {
+      if (historyIndex > 0) { historyIndex--; gridState = [...history[historyIndex]]; render(); }
+    };
+
+    document.getElementById("open-editor-btn").onclick = () => {
+      homeScreen.style.display = "none"; editorStudio.style.display = "flex"; initHistory();
+    };
+    document.getElementById("back-btn").onclick = () => {
+      editorStudio.style.display = "none"; homeScreen.style.display = "block";
+    };
+
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); CURRENT_TOOL = btn.dataset.tool;
+      };
+    });
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.onclick = () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active'); CURRENT_COLOR = sw.dataset.color;
+        if (['eraser', 'picker'].includes(CURRENT_TOOL)) document.querySelector('[data-tool="brush"]').click();
+      };
+    });
+
+    function getCoords(e) {
+      const rect = canvasGrid.getBoundingClientRect();
+      return { x: Math.floor((e.clientX - rect.left) / (rect.width / COLS)), y: Math.floor((e.clientY - rect.top) / (rect.height / ROWS)) };
+    }
+    function setColorAt(x, y, color) {
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+      const idx = y * COLS + x; gridState[idx] = color; pixels[idx].style.backgroundColor = color;
+    }
+
+    canvasContainer.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      const { x, y } = getCoords(e);
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+      isDrawing = true; lastX = x; lastY = y;
+
+      if (CURRENT_TOOL === 'brush') setColorAt(x, y, CURRENT_COLOR);
+      else if (CURRENT_TOOL === 'eraser') setColorAt(x, y, BG_COLOR);
+      else if (CURRENT_TOOL === 'fill') { floodFill(x, y, CURRENT_COLOR); saveHistory(); isDrawing = false; }
+      else if (CURRENT_TOOL === 'picker') {
+        const picked = gridState[y * COLS + x];
+        if (picked && picked !== BG_COLOR) { CURRENT_COLOR = picked; document.querySelector('[data-tool="brush"]').click(); }
+        isDrawing = false;
+      }
+    });
+
+    canvasContainer.addEventListener('mousemove', (e) => {
+      if (!isDrawing) return;
+      const { x, y } = getCoords(e);
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+      if (x === lastX && y === lastY) return;
+      if (CURRENT_TOOL === 'brush' || CURRENT_TOOL === 'eraser') {
+        drawLine(lastX, lastY, x, y, CURRENT_TOOL === 'eraser' ? BG_COLOR : CURRENT_COLOR);
+        lastX = x; lastY = y;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDrawing && ['brush', 'eraser'].includes(CURRENT_TOOL)) saveHistory();
+      isDrawing = false;
+    });
+
+    function drawLine(x0, y0, x1, y1, color) {
+      let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      let sx = (x0 < x1) ? 1 : -1, sy = (y0 < y1) ? 1 : -1;
+      let err = dx - dy;
+      while (true) {
+        setColorAt(x0, y0, color);
+        if (x0 === x1 && y0 === y1) break;
+        let e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx) { err += dx; y0 += sy; }
+      }
+    }
+
+    function floodFill(startX, startY, newColor) {
+      const targetColor = gridState[startY * COLS + startX];
+      if (targetColor === newColor) return;
+      const stack = [[startX, startY]], visited = new Uint8Array(TOTAL);
+      while (stack.length) {
+        const [cx, cy] = stack.pop(), idx = cy * COLS + cx;
+        if (visited[idx]) continue; visited[idx] = 1;
+        if (gridState[idx] !== targetColor) continue;
+        gridState[idx] = newColor; pixels[idx].style.backgroundColor = newColor;
+        if (cx > 0) stack.push([cx - 1, cy]); if (cx < COLS - 1) stack.push([cx + 1, cy]);
+        if (cy > 0) stack.push([cx, cy - 1]); if (cy < ROWS - 1) stack.push([cx, cy + 1]);
+      }
+    }
+
+    document.getElementById('clear-btn').onclick = () => { gridState.fill(BG_COLOR); render(); saveHistory(); };
+    document.getElementById('save-btn').onclick = () => {
+      const scale = 20, canvas = document.createElement('canvas');
+      canvas.width = COLS * scale; canvas.height = ROWS * scale;
+      const ctx = canvas.getContext('2d');
+      for (let i = 0; i < TOTAL; i++) {
+        if (gridState[i] !== BG_COLOR) {
+          ctx.fillStyle = gridState[i];
+          ctx.fillRect((i % COLS) * scale, Math.floor(i / COLS) * scale, scale, scale);
+        }
+      }
+      const link = document.createElement('a'); link.download = 'ai-art.png';
+      link.href = canvas.toDataURL('image/png'); link.click();
+    };
+
+    // ==========================================
+    //          ПОДКЛЮЧЕНИЕ К НЕЙРОСЕТИ
+    // ==========================================
+    const aiChat = document.getElementById('ai-chat');
+    const aiInput = document.getElementById('ai-input');
+    const aiSendBtn = document.getElementById('ai-send-btn');
+
+    function addMessage(text, sender) {
+      const div = document.createElement('div');
+      div.className = `msg ${sender}`;
+      div.innerHTML = text;
+      aiChat.appendChild(div);
+      aiChat.scrollTop = aiChat.scrollHeight;
+    }
+
+    // Системный промпт для нейросети
+    const SYSTEM_PROMPT = `Ты — эксперт по пиксель-арту. Твоя задача — нарисовать запрошенный пользователем объект на сетке 48x24 (ширина 48, высота 24).
+Верни ТОЛЬКО валидный JSON без markdown-разметки (без \`\`\`json).
+Формат:
+{
+  "reply": "Короткий текст, что ты нарисовал",
+  "pixels": [
+    {"x": 24, "y": 12, "c": "#ff0000"},
+    {"x": 25, "y": 12, "c": "#ff0000"}
+  ]
+}
+Правила:
+1. Координаты x от 0 до 47, y от 0 до 23.
+2. Цвета указывай в HEX (например, "#ff0000").
+3. Рисуй контур и заливку, чтобы объект был узнаваем (используй от 50 до 300 пикселей).
+4. Старайся центрировать рисунок.`;
+
+    async function generateAIArt(prompt) {
+      const loadingMsg = document.createElement('div');
+      loadingMsg.className = 'msg ai';
+      loadingMsg.innerHTML = '⏳ Нейросеть думает...';
+      aiChat.appendChild(loadingMsg);
+      aiChat.scrollTop = aiChat.scrollHeight;
+
+      try {
+        // Используем публичный прокси-шлюз для бесплатного доступа к нейросети (Llama 3)
+        const response = await fetch("https://text.pollinations.ai/openai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "openai",
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              { role: "user", content: `Нарисуй: ${prompt}` }
+            ]
+          })
+        });
+
+        if (!response.ok) throw new Error("Сервер перегружен, попробуйте еще раз.");
+
+        const data = await response.json();
+        let text = data.choices[0].message.content;
+        
+        // Очищаем от возможных markdown-тегов
+        text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+        
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch (e) {
+          throw new Error("Нейросеть вернула неверный формат.");
+        }
+
+        // Удаляем сообщение загрузки
+        loadingMsg.remove();
+        
+        // Выводим текст
+        addMessage(json.reply || "Готово!", "ai");
+
+        // Отрисовываем пиксели
+        if (json.pixels && json.pixels.length > 0) {
+          gridState.fill(BG_COLOR); // Очищаем холст
+          json.pixels.forEach(p => {
+            if (p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS && p.c) {
+              setColorAt(p.x, p.y, p.c);
+            }
+          });
+          render();
+          saveHistory();
+        }
+
+      } catch (err) {
+        loadingMsg.innerHTML = `❌ Ошибка: ${err.message}<br><small>Попробуйте нажать кнопку еще раз.</small>`;
+      }
+    }
+
+    aiSendBtn.onclick = () => {
+      const text = aiInput.value.trim();
+      if (!text) return;
+      addMessage(text, "user");
+      aiInput.value = '';
+      generateAIArt(text);
+    };
+
+    aiInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSendBtn.click(); }
+    });
+
+    initHistory();
+  </script>
+</body>
+</html>
